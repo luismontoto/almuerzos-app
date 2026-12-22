@@ -27,7 +27,8 @@ input, textarea { font: inherit; padding: .55rem .7rem; border: 1px solid var(--
 textarea { min-height: 5rem; }
 .list { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
 .lunch { width: 100%; display: flex; justify-content: space-between; gap: 1rem; text-align: left; background: var(--card);
-  border: 1px solid var(--line); border-radius: 10px; padding: .8rem 1rem; color: inherit; }
+  border: 1px solid var(--line); border-radius: 10px; padding: .8rem 1rem; color: inherit; align-items: center; }
+.lunch .thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
 .lunch.static { cursor: default; }
 .lunch small, .crit small { display: block; color: var(--mute); font-weight: 400; }
 .score { font-size: 1.6rem; font-weight: 800; text-align: right; line-height: 1.1; }
@@ -41,3 +42,9 @@ textarea { min-height: 5rem; }
 @media (prefers-reduced-motion: no-preference) { button { transition: background .15s; } }
 .level { color: var(--olive); font-weight: 600; }
 .sub { display: block; color: var(--mute); }
+.photo-wrap { display: flex; align-items: center; gap: 1rem; margin-bottom: .5rem; }
+.photo-lg { max-width: 260px; max-height: 180px; object-fit: cover; border-radius: 10px; }
+.photo-preview { max-width: 200px; border-radius: 8px; margin-top: 8px; display: block; }
+button.danger { color: var(--err); }
+.delete-btn { background: none; border: 0; font-size: 1.2rem; padding: .3rem .5rem; opacity: .5; }
+.delete-btn:hover { opacity: 1; }

@@ -11,6 +11,9 @@ export default function App() {
   const [tab, setTab] = useState<'lunches' | 'ranking'>('lunches')
   const [showPw, setShowPw] = useState(false)
 
+  const adminEmail = 'luisirk.montoto@gmail.com'
+  const isAdmin = session?.user.email === adminEmail
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true) })
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
@@ -40,13 +43,13 @@ export default function App() {
         <button className="ghost" onClick={() => supabase.auth.signOut()}>Salir ({name})</button>
       </header>
       {showPw && <ChangePassword onDone={() => setShowPw(false)} />}
-      {tab === 'lunches' ? <Lunches userId={session.user.id} /> : <Ranking />}
+      {tab === 'lunches' ? <Lunches userId={session.user.id} isAdmin={isAdmin} /> : <Ranking />}
     </main>
   )
 }
 
 function Login() {
-  const [mode, setMode] = useState<'password' | 'link'>('password')
+  const [mode, setMode] = useState<'login' | 'invite'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [sent, setSent] = useState(false)
@@ -55,13 +58,13 @@ function Login() {
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setMsg('')
-    if (mode === 'password') {
+    if (mode === 'login') {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) setMsg(error.message.includes('Invalid login') ? 'Email o contraseña incorrectos.' : error.message)
     } else {
       const { error } = await supabase.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: window.location.origin, shouldCreateUser: false },
+        options: { emailRedirectTo: 'https://almuerzos-app.vercel.app', shouldCreateUser: true },
       })
       if (error) setMsg(error.message); else setSent(true)
     }
@@ -70,25 +73,40 @@ function Login() {
   return (
     <main className="narrow">
       <h1>Almuerzos</h1>
-      <p className="lead">Solo para invitados. Entra con tu email y valora la última mesa a la que te invitaron.</p>
-      {sent ? (
-        <p className="note">Te hemos enviado un enlace a {email}. Ábrelo en este dispositivo para entrar.</p>
-      ) : (
-        <form onSubmit={submit}>
-          <label>Email
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          {mode === 'password' && (
+      {mode === 'login' ? (
+        <>
+          <p className="lead">Entra con tu email y contraseña para valorar la última mesa a la que te invitaron.</p>
+          <form onSubmit={submit}>
+            <label>Email
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </label>
             <label>Contraseña
               <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             </label>
-          )}
-          <button className="primary">{mode === 'password' ? 'Entrar' : 'Enviar enlace de acceso'}</button>
-          <button type="button" className="ghost" onClick={() => { setMode(mode === 'password' ? 'link' : 'password'); setMsg('') }}>
-            {mode === 'password' ? 'Prefiero entrar con un enlace por email' : 'Entrar con contraseña'}
-          </button>
-          {msg && <p className="err">{msg}</p>}
-        </form>
+            <button className="primary">Entrar</button>
+            {msg && <p className="err">{msg}</p>}
+          </form>
+          <p className="note" style={{ marginTop: '1.5rem' }}>¿No tienes cuenta?{' '}
+            <button className="ghost" style={{ padding: 0, display: 'inline' }} onClick={() => { setMode('invite'); setMsg('') }}>Pide una invitación</button>
+          </p>
+        </>
+      ) : sent ? (
+        <>
+          <p className="note">Te hemos enviado un enlace de invitación a <strong>{email}</strong>. Ábrelo en este dispositivo para crear tu cuenta.</p>
+          <button className="ghost" onClick={() => { setMode('login'); setSent(false); setEmail('') }}>Volver al login</button>
+        </>
+      ) : (
+        <>
+          <p className="lead">Introduce tu email y recibirás un enlace único para crear tu cuenta. Solo hace falta hacerlo una vez.</p>
+          <form onSubmit={submit}>
+            <label>Email
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" />
+            </label>
+            <button className="primary">Pedir invitación</button>
+            {msg && <p className="err">{msg}</p>}
+          </form>
+          <button className="ghost" onClick={() => { setMode('login'); setMsg('') }}>Volver al login</button>
+        </>
       )}
     </main>
   )
