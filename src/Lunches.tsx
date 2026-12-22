@@ -77,9 +77,10 @@ export default function Lunches({ userId, isAdmin }: { userId: string; isAdmin: 
             {open === l.id && (
               l.host_id === userId
                 ? <ManageLunch lunch={l} onSaved={load} />
-                : isAdmin
-                  ? <AdminLunchDetail lunchId={l.id} criteria={criteria} />
-                  : <Rate lunchId={l.id} userId={userId} criteria={criteria} onSaved={load} />
+                : <>
+                    <Rate lunchId={l.id} userId={userId} criteria={criteria} onSaved={load} />
+                    {isAdmin && <AdminLunchDetail lunchId={l.id} criteria={criteria} />}
+                  </>
             )}
           </li>
         ))}
