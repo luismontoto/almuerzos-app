@@ -79,7 +79,11 @@ function Login({ isAdmin }: { isAdmin: boolean }) {
       if (error) return setMsg('Error al verificar el email.')
       if (!data) return setMsg('Este email no está autorizado. Pídele al admin que lo añada.')
       // Registrar usuario
-      const { error: signUpError } = await supabase.auth.signUp({ email, password })
+      const { error: signUpError } = await supabase.auth.signUp({ 
+        email, 
+        password,
+        options: { emailRedirectTo: 'https://almuerzos-app.vercel.app' }
+      })
       if (signUpError) return setMsg(signUpError.message)
       // Crear perfil
       const { data: sessionData } = await supabase.auth.getSession()
