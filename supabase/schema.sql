@@ -13,7 +13,9 @@ create table criteria (
   id serial primary key,
   name text not null,
   description text,
-  position int default 0
+  position int default 0,
+  weight numeric(3,2) default 0.15,
+  required boolean default true
 );
 
 -- ── Almuerzos ─────────────────────────────────────────
@@ -32,7 +34,8 @@ create table ratings (
   lunch_id uuid references lunches on delete cascade,
   user_id uuid references profiles,
   criterion_id int references criteria,
-  score smallint not null check (score between 1 and 5),
+  score smallint check (score between 1 and 5),
+  comment text,
   primary key (lunch_id, user_id, criterion_id)
 );
 
@@ -43,15 +46,16 @@ create table allowed_emails (
   added_by uuid references auth.users
 );
 
--- ── Vista de almuerzos con puntuaciones ───────────────
+-- ── Vista de almuerzos con puntuaciones ponderadas ────
 create view lunch_scores with (security_invoker = true) as
 select l.id, l.title, l.held_on, l.host_id, l.menu, l.photo_url,
        p.display_name as host_name,
-       round(avg(r.score), 2) as avg_score,
+       round(sum(r.score * c.weight) / nullif(sum(c.weight), 0), 2) as avg_score,
        count(distinct r.user_id) as voters
 from lunches l
 join profiles p on p.id = l.host_id
-left join ratings r on r.lunch_id = l.id
+left join ratings r on r.lunch_id = l.id and r.score is not null
+left join criteria c on c.id = r.criterion_id
 group by l.id, p.display_name;
 
 -- ═══════════════════════════════════════════════════════
@@ -85,7 +89,11 @@ create policy "leer valoraciones" on ratings for select to authenticated using (
 create policy "valorar (no tu almuerzo)" on ratings for insert to authenticated
   with check (user_id = auth.uid()
     and not exists (select 1 from lunches l where l.id = lunch_id and l.host_id = auth.uid()));
-create policy "editar mi valoración" on ratings for update to authenticated using (user_id = auth.uid());
+create policy "editar mi valoración" on ratings for update to authenticated
+  using (user_id = auth.uid() and not exists (
+    select 1 from lunches l where l.id = lunch_id and l.host_id = auth.uid()))
+  with check (user_id = auth.uid() and not exists (
+    select 1 from lunches l where l.id = lunch_id and l.host_id = auth.uid()));
 
 -- ── Emails autorizados ────────────────────────────────
 create policy "leer emails permitidos" on allowed_emails for select
@@ -133,12 +141,13 @@ create trigger on_user_created
   execute function public.auto_confirm_email();
 
 -- ═══════════════════════════════════════════════════════
--- Datos iniciales: rúbrica
+-- Datos iniciales: rúbrica con pesos
 -- ═══════════════════════════════════════════════════════
 
-insert into criteria (name, description, position) values
-  ('Comida', 'Sabor y punto de cocción', 1),
-  ('Cantidad', 'Ni hambre ni empacho', 2),
-  ('Presentación', 'Cómo llega al plato y a la mesa', 3),
-  ('Ambiente', 'Mesa, música, conversación', 4),
-  ('Postre y café', 'El cierre cuenta', 5);
+delete from criteria;
+insert into criteria (name, description, position, weight, required) values
+  ('La comida',        'Sabor y punto de cocción',               1, 0.40, true),
+  ('La cantidad',      '¿Qué tal la cantidad?',                   2, 0.15, true),
+  ('La presentación',  'Cómo llega al plato y a la mesa',        3, 0.15, true),
+  ('El ambiente',      'Mesa, música, conversación',             4, 0.15, true),
+  ('Postre y café',    'El cierre cuenta (opcional si no hubo)', 5, 0.15, false);

@@ -18,7 +18,7 @@ button { font: inherit; cursor: pointer; }
 button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
 .top nav button, .ghost { background: none; border: 0; padding: .3rem .6rem; border-radius: 6px; color: var(--mute); }
 .top nav button.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px var(--saffron); border-radius: 0; }
-.primary { background: var(--olive); color: #fff; border: 0; padding: .6rem 1rem; border-radius: 8px; font-weight: 600; }
+.primary { background: var(--olive); color: #fff; border: 0; padding: .6rem 1rem; border-radius: 8px; font-weight: 600; width: 100%; }
 .primary:disabled { opacity: .45; cursor: default; }
 form, .card { display: grid; gap: .9rem; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; margin: .5rem 0 1rem; }
@@ -33,14 +33,24 @@ textarea { min-height: 5rem; }
 .lunch small, .crit small { display: block; color: var(--mute); font-weight: 400; }
 .score { font-size: 1.6rem; font-weight: 800; text-align: right; line-height: 1.1; }
 .score small { font-size: .75rem; font-weight: 400; }
-.crit { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-.stars { display: flex; gap: .3rem; }
-.stars button { width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 1px solid var(--line); background: #fff; }
-.stars button.on { background: var(--saffron); border-color: var(--saffron); font-weight: 800; }
+.blind { font-size: .8rem; color: var(--mute); font-weight: 400; white-space: nowrap; }
+
+/* Valoración */
+.rate-card { gap: .75rem; }
+.crit-row { display: grid; gap: .35rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
+.crit-row:last-of-type { border-bottom: none; }
+.crit-label strong { display: block; font-size: 1rem; }
+.crit-label small { display: block; color: var(--mute); font-weight: 400; font-size: .85rem; }
+.crit-label .level { color: var(--olive); font-weight: 600; display: inline; margin-left: .3rem; }
+.stars { display: flex; gap: .35rem; flex-wrap: wrap; }
+.stars button { flex: 1; min-width: 0; padding: .45rem .25rem; border-radius: 8px; border: 1px solid var(--line);
+  background: #fff; font-size: .8rem; font-weight: 500; color: var(--mute); text-align: center; white-space: nowrap; }
+.stars button.on { background: var(--saffron); border-color: var(--saffron); color: var(--ink); font-weight: 700; }
+.comment-input { min-height: 2.5rem; font-size: .85rem; resize: vertical; }
+
 .note { color: var(--mute); }
 .err { color: var(--err); }
 @media (prefers-reduced-motion: no-preference) { button { transition: background .15s; } }
-.level { color: var(--olive); font-weight: 600; }
 .sub { display: block; color: var(--mute); }
 .photo-wrap { display: flex; align-items: center; gap: 1rem; margin-bottom: .5rem; }
 .photo-lg { max-width: 260px; max-height: 180px; object-fit: cover; border-radius: 10px; }
@@ -53,3 +63,4 @@ button.danger { color: var(--err); }
 .detail-table th { font-weight: 600; color: var(--mute); font-size: .8rem; }
 .detail-table td:first-child, .detail-table th:first-child { text-align: left; }
 .detail-table td.empty { color: var(--mute); opacity: .4; }
+.comment-cell { display: block; font-size: .7rem; color: var(--mute); margin-top: 2px; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
