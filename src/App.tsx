@@ -10,6 +10,7 @@ export default function App() {
   const [name, setName] = useState<string | null | undefined>(undefined)
   const [tab, setTab] = useState<'lunches' | 'ranking'>('lunches')
   const [showPw, setShowPw] = useState(false)
+  const [showAdmin, setShowAdmin] = useState(false)
 
   const adminEmail = 'luisirk.montoto@gmail.com'
   const isAdmin = session?.user.email === adminEmail
@@ -27,9 +28,11 @@ export default function App() {
   }, [session])
 
   if (!ready) return null
-  if (!session) return <Login />
+  if (!session) return <Login isAdmin={isAdmin} />
   if (name === undefined) return null
   if (name === null) return <Welcome userId={session.user.id} onDone={setName} />
+
+  if (showAdmin && isAdmin) return <AdminPanel onDone={() => setShowAdmin(false)} />
 
   return (
     <main>
@@ -39,6 +42,7 @@ export default function App() {
           <button className={tab === 'lunches' ? 'on' : ''} onClick={() => setTab('lunches')}>Almuerzos</button>
           <button className={tab === 'ranking' ? 'on' : ''} onClick={() => setTab('ranking')}>Anfitriones</button>
         </nav>
+        {isAdmin && <button className="ghost" onClick={() => setShowAdmin(true)}>Invitados</button>}
         <button className="ghost" onClick={() => setShowPw(!showPw)}>Contraseña</button>
         <button className="ghost" onClick={() => supabase.auth.signOut()}>Salir ({name})</button>
       </header>
@@ -48,12 +52,20 @@ export default function App() {
   )
 }
 
-function Login() {
-  const [mode, setMode] = useState<'login' | 'invite'>('login')
+function Login({ isAdmin }: { isAdmin: boolean }) {
+  const [mode, setMode] = useState<'login' | 'register' | 'admin'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [sent, setSent] = useState(false)
+  const [name, setName] = useState('')
   const [msg, setMsg] = useState('')
+  const [allowed, setAllowed] = useState<string[]>([])
+
+  async function loadAllowed() {
+    const { data } = await supabase.from('allowed_emails').select('email')
+    setAllowed((data ?? []).map((r: any) => r.email))
+  }
+
+  useEffect(() => { if (mode === 'admin' && isAdmin) loadAllowed() }, [mode, isAdmin])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -62,12 +74,33 @@ function Login() {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) setMsg(error.message.includes('Invalid login') ? 'Email o contraseña incorrectos.' : error.message)
     } else {
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
-        options: { emailRedirectTo: 'https://almuerzos-app.vercel.app', shouldCreateUser: true },
-      })
-      if (error) setMsg(error.message); else setSent(true)
+      // Verificar que el email esté en la lista blanca
+      const { data, error } = await supabase.from('allowed_emails').select('email').eq('email', email).maybeSingle()
+      if (error) return setMsg('Error al verificar el email.')
+      if (!data) return setMsg('Este email no está autorizado. Pídele al admin que lo añada.')
+      // Registrar usuario
+      const { error: signUpError } = await supabase.auth.signUp({ email, password })
+      if (signUpError) return setMsg(signUpError.message)
+      // Crear perfil
+      const { data: sessionData } = await supabase.auth.getSession()
+      if (sessionData.session) {
+        await supabase.from('profiles').insert({ id: sessionData.session.user.id, display_name: name.trim() || email.split('@')[0] })
+      }
+      setMsg('Cuenta creada. Ya puedes entrar con tu email y contraseña.')
+      setMode('login')
+      setEmail(''); setPassword(''); setName('')
     }
+  }
+
+  async function addEmail(e: React.FormEvent) {
+    e.preventDefault()
+    const { error } = await supabase.from('allowed_emails').insert({ email: email.trim() })
+    if (error) setMsg(error.message); else { setAllowed([...allowed, email.trim()]); setEmail(''); setMsg('') }
+  }
+
+  async function removeEmail(email: string) {
+    await supabase.from('allowed_emails').delete().eq('email', email)
+    setAllowed(allowed.filter(e => e !== email))
   }
 
   return (
@@ -87,24 +120,50 @@ function Login() {
             {msg && <p className="err">{msg}</p>}
           </form>
           <p className="note" style={{ marginTop: '1.5rem' }}>¿No tienes cuenta?{' '}
-            <button className="ghost" style={{ padding: 0, display: 'inline' }} onClick={() => { setMode('invite'); setMsg('') }}>Pide una invitación</button>
+            <button className="ghost" style={{ padding: 0, display: 'inline' }} onClick={() => { setMode('register'); setMsg('') }}>Regístrate aquí</button>
           </p>
         </>
-      ) : sent ? (
+      ) : mode === 'register' ? (
         <>
-          <p className="note">Te hemos enviado un enlace de invitación a <strong>{email}</strong>. Ábrelo en este dispositivo para crear tu cuenta.</p>
-          <button className="ghost" onClick={() => { setMode('login'); setSent(false); setEmail('') }}>Volver al login</button>
-        </>
-      ) : (
-        <>
-          <p className="lead">Introduce tu email y recibirás un enlace único para crear tu cuenta. Solo hace falta hacerlo una vez.</p>
+          <p className="lead">Si tu email está autorizado, elige un nombre y contraseña para crear tu cuenta.</p>
           <form onSubmit={submit}>
             <label>Email
               <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" />
             </label>
-            <button className="primary">Pedir invitación</button>
+            <label>Nombre (opcional)
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Cómo te llamarán en la app" />
+            </label>
+            <label>Contraseña (mínimo 6 caracteres)
+              <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} />
+            </label>
+            <button className="primary">Crear cuenta</button>
+            {msg && <p className={msg.includes('autorizado') ? 'err' : 'note'}>{msg}</p>}
+          </form>
+          <button className="ghost" onClick={() => { setMode('login'); setMsg('') }}>Volver al login</button>
+        </>
+      ) : (
+        <>
+          <h2>Emails autorizados</h2>
+          <p className="note">Solo estos emails pueden registrarse en la app.</p>
+          <form onSubmit={addEmail} className="card">
+            <label>Nuevo email
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="amigo@email.com" />
+            </label>
+            <button className="primary">Añadir</button>
             {msg && <p className="err">{msg}</p>}
           </form>
+          {allowed.length === 0 ? (
+            <p className="note">No hay emails autorizados todavía.</p>
+          ) : (
+            <ul className="list">
+              {allowed.map(e => (
+                <li key={e} className="lunch static">
+                  <span><strong>{e}</strong></span>
+                  <button className="ghost danger" onClick={() => removeEmail(e)}>Quitar</button>
+                </li>
+              ))}
+            </ul>
+          )}
           <button className="ghost" onClick={() => { setMode('login'); setMsg('') }}>Volver al login</button>
         </>
       )}
@@ -164,5 +223,59 @@ function ChangePassword({ onDone }: { onDone: () => void }) {
       <button className="primary">Guardar contraseña</button>
       {msg && <p className="note">{msg}</p>}
     </form>
+  )
+}
+
+function AdminPanel({ onDone }: { onDone: () => void }) {
+  const [emails, setEmails] = useState<string[]>([])
+  const [newEmail, setNewEmail] = useState('')
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    supabase.from('allowed_emails').select('email').order('added_at', { ascending: false })
+      .then(({ data }) => setEmails((data ?? []).map((r: any) => r.email)))
+  }, [])
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault()
+    setMsg('')
+    const email = newEmail.trim().toLowerCase()
+    if (!email) return
+    const { error } = await supabase.from('allowed_emails').insert({ email })
+    if (error) setMsg(error.message); else { setEmails([email, ...emails]); setNewEmail('') }
+  }
+
+  async function remove(email: string) {
+    await supabase.from('allowed_emails').delete().eq('email', email)
+    setEmails(emails.filter(e => e !== email))
+  }
+
+  return (
+    <main>
+      <header className="top">
+        <button className="ghost" onClick={onDone}>← Volver</button>
+        <h1>Invitados</h1>
+      </header>
+      <p className="lead">Solo los emails de esta lista pueden crear una cuenta en la app.</p>
+      <form onSubmit={add} className="card">
+        <label>Nuevo email
+          <input type="email" required value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="amigo@email.com" />
+        </label>
+        <button className="primary">Añadir</button>
+        {msg && <p className="err">{msg}</p>}
+      </form>
+      {emails.length === 0 ? (
+        <p className="note">No hay emails autorizados todavía.</p>
+      ) : (
+        <ul className="list">
+          {emails.map(e => (
+            <li key={e} className="lunch static">
+              <span><strong>{e}</strong></span>
+              <button className="ghost danger" onClick={() => remove(e)}>Quitar</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
   )
 }
