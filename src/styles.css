@@ -48,3 +48,8 @@ textarea { min-height: 5rem; }
 button.danger { color: var(--err); }
 .delete-btn { background: none; border: 0; font-size: 1.2rem; padding: .3rem .5rem; opacity: .5; }
 .delete-btn:hover { opacity: 1; }
+.detail-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.detail-table th, .detail-table td { padding: .4rem .6rem; text-align: center; border-bottom: 1px solid var(--line); }
+.detail-table th { font-weight: 600; color: var(--mute); font-size: .8rem; }
+.detail-table td:first-child, .detail-table th:first-child { text-align: left; }
+.detail-table td.empty { color: var(--mute); opacity: .4; }

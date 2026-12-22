@@ -77,7 +77,9 @@ export default function Lunches({ userId, isAdmin }: { userId: string; isAdmin: 
             {open === l.id && (
               l.host_id === userId
                 ? <ManageLunch lunch={l} onSaved={load} />
-                : <Rate lunchId={l.id} userId={userId} criteria={criteria} onSaved={load} />
+                : isAdmin
+                  ? <AdminLunchDetail lunchId={l.id} criteria={criteria} />
+                  : <Rate lunchId={l.id} userId={userId} criteria={criteria} onSaved={load} />
             )}
           </li>
         ))}
@@ -209,7 +211,6 @@ function ManageLunch({ lunch, onSaved }: { lunch: LunchScore; onSaved: () => voi
     setBusy(true); setStatus('')
     let photo_url: string | null = lunch.photo_url
     if (photo) {
-      // Borrar foto anterior si existe
       if (lunch.photo_url) {
         const oldPath = lunch.photo_url.split('/').slice(-2).join('/')
         await supabase.storage.from('lunch-photos').remove([oldPath])
@@ -256,6 +257,52 @@ function ManageLunch({ lunch, onSaved }: { lunch: LunchScore; onSaved: () => voi
         <button className="primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</button>
         {status && <p className="note">{status}</p>}
       </form>
+    </div>
+  )
+}
+
+function AdminLunchDetail({ lunchId, criteria }: { lunchId: string; criteria: Criterion[] }) {
+  const [rows, setRows] = useState<{ user: string; scores: Record<number, number> }[]>([])
+
+  useEffect(() => {
+    supabase.from('ratings').select('user_id, criterion_id, score, profiles!inner(display_name)')
+      .eq('lunch_id', lunchId)
+      .then(({ data }) => {
+        const byUser: Record<string, { user: string; scores: Record<number, number> }> = {}
+        for (const r of (data ?? []) as any[]) {
+          const uid = r.user_id
+          if (!byUser[uid]) byUser[uid] = { user: r.profiles.display_name, scores: {} }
+          byUser[uid].scores[r.criterion_id] = r.score
+        }
+        setRows(Object.values(byUser))
+      })
+  }, [lunchId])
+
+  if (rows.length === 0) return <p className="note">Aún no hay valoraciones.</p>
+
+  return (
+    <div className="card">
+      <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Valoraciones individuales</h3>
+      <table className="detail-table">
+        <thead>
+          <tr>
+            <th></th>
+            {criteria.map(c => <th key={c.id} title={c.description ?? ''}>{c.name}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(r => (
+            <tr key={r.user}>
+              <td><strong>{r.user}</strong></td>
+              {criteria.map(c => (
+                <td key={c.id} className={r.scores[c.id] ? '' : 'empty'}>
+                  {r.scores[c.id] ?? '–'}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
